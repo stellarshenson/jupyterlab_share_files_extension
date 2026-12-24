@@ -137,6 +137,10 @@ async function openShareOf(
     [API, name, paths]
   );
   await openPanel(page);
+  // the other worker's shares are filtered away: one that comes or goes above
+  // this share would move its rows from under a pointer that is held still
+  await page.locator(`${PANEL} button[title="Toggle filter"]`).click();
+  await page.locator(`${PANEL} .jp-ShareFilesPanel-filterInput`).fill(name);
   const row = page.locator(`${PANEL} .jp-ShareFilesPanel-item`, {
     hasText: name
   });
