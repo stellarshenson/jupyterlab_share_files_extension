@@ -178,6 +178,35 @@ test('a file dropped on a folder row of a share lands in that folder, and only t
   await expect(folder).not.toHaveClass(/jp-mod-dropTarget/);
 });
 
+test('a redraw under a drag that is held still keeps the drop mark on the new row', async ({
+  page
+}) => {
+  // ACC-EDIT-233, DEF-PANEL-154: every read of the lists rebuilds the rows
+  await page.contents.uploadContent('k', 'text', 'rd-docs/keep.txt');
+  await page.contents.uploadContent('a', 'text', 'rd-a.txt');
+  const share = await openShareOf(page, 'redraw-share', ['rd-docs']);
+  const folder = share.entry('rd-docs/');
+
+  await dragOver(page, 'rd-a.txt', folder);
+  // the refresh of the panel, with no pointer event
+  const old = await folder.elementHandle();
+  await page.evaluate((sel: string) => {
+    document.querySelector<HTMLElement>(sel)!.click();
+  }, `${PANEL} button[title="Refresh"]`);
+  await expect
+    .poll(() => old!.evaluate((el: HTMLElement) => el.isConnected))
+    .toBe(false);
+  await expect(folder).toHaveClass(/jp-mod-dropTarget/);
+  await expect(share.row).not.toHaveClass(/jp-mod-dropTarget/);
+
+  // the mark still follows the pointer, and leaves with it
+  const main = (await page.locator('#jp-main-dock-panel').boundingBox())!;
+  await page.mouse.move(main.x + main.width / 2, main.y + main.height / 2);
+  await expect(page.locator(`${PANEL} .jp-mod-dropTarget`)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
 test('a selected folder row under a drag looks different from a selected row', async ({
   page
 }) => {

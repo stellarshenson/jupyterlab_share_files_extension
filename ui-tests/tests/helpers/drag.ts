@@ -54,11 +54,8 @@ export async function dragOver(
       .getByRole('listitem', { name: new RegExp(`^Name: ${other}`) })
       .click({ modifiers: ['ControlOrMeta'] });
   }
-  const from = await source.boundingBox();
-  const to = await target.boundingBox();
-  if (!from || !to) {
-    throw new Error(`no bounding box for ${name}`);
-  }
+  const from = await boxOf(source, `the file browser row ${name}`);
+  const to = await boxOf(target, `the drop target of ${name}`);
   const toX = to.x + to.width / 2;
   const toY = to.y + Math.min(to.height / 2, 12);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -77,4 +74,19 @@ export async function dragOver(
     await page.mouse.move(toX, toY + (i % 2 === 0 ? 1 : -1));
   }
   await expect(marked).toHaveClass(/jp-mod-dropTarget/);
+}
+
+/**
+ * The box of `locator`, found again when a redraw replaced the element
+ * between finding and measuring it: the panel rebuilds every row on each
+ * read of its lists, once a second while a hub copies.
+ */
+async function boxOf(locator: any, what: string): Promise<any> {
+  let box: any = null;
+  await expect
+    .poll(async () => (box = await locator.boundingBox()), {
+      message: `no bounding box for ${what}`
+    })
+    .not.toBeNull();
+  return box;
 }

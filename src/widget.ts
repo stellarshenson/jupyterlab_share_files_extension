@@ -1243,6 +1243,14 @@ export class ShareFilesPanel extends Widget {
     // body
     this._body = document.createElement('div');
     this._body.className = 'jp-ShareFilesPanel-body';
+    this._body.addEventListener(
+      'lm-dragover',
+      evt => {
+        const { clientX, clientY } = evt as MouseEvent;
+        this._dragPoint = { clientX, clientY };
+      },
+      true
+    );
     root.appendChild(this._body);
 
     // bottom drop zone
@@ -1340,6 +1348,7 @@ export class ShareFilesPanel extends Widget {
           ?.querySelector<HTMLElement>('.jp-ShareFilesPanel-sectionHeader')
           ?.dataset.focusKey || '';
     }
+    const dragged = !!this._body.querySelector('.jp-mod-dropTarget');
     this._body.innerHTML = '';
     const visibleShares = this._applyNameFilter(this._state.shares);
     const visibleRequests = this._applyNameFilter(this._state.requests);
@@ -1369,6 +1378,11 @@ export class ShareFilesPanel extends Widget {
     }
     if (focusedKey) {
       this._restoreFocus(focusedKey, byKeyboard, neighbourKeys, focusedSection);
+    }
+    if (dragged) {
+      // Lumino looks for the drop target only when the pointer moves; without
+      // this a still drag loses its mark with the replaced row
+      document.dispatchEvent(new PointerEvent('pointermove', this._dragPoint));
     }
   }
 
@@ -6055,6 +6069,8 @@ export class ShareFilesPanel extends Widget {
   private _state: IPanelState;
   private _errorStrip: HTMLElement | null = null;
   private _body: HTMLElement | null = null;
+  /** Where the last drag over the list was, for `_render`. */
+  private _dragPoint = { clientX: 0, clientY: 0 };
   private _dropZone: HTMLElement | null = null;
   private _refreshBtn: HTMLElement | null = null;
   private _filterBtn: HTMLElement | null = null;
