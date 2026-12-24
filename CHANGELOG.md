@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.85] - 2026-12-24
+
+### Fixed
+
+- A file held still over a share keeps its drop highlight when the list redraws
+
 ## [1.2.84] - 2026-12-24
 
 ### Added
