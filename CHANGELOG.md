@@ -2,6 +2,21 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.2.84] - 2026-12-24
+
+### Added
+
+- The panel names a lost connection: a strip under the header reads `No connection to the server - retrying.` while the server does not answer, the rows stay on screen, and the next answered read or Refresh removes the strip
+
+### Changed
+
+- An action that fails because the server does not answer names the lost connection in its message
+
+### Fixed
+
+- A sign-in or proxy page answered in place of the lists no longer empties the panel
+- On a hub, a connected row no longer reads offline when it is your own server that does not answer
+
 ## [1.2.83] - 2026-11-19
 
 ### Added
