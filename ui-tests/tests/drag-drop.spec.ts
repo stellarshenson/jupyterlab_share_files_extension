@@ -207,6 +207,40 @@ test('a redraw under a drag that is held still keeps the drop mark on the new ro
   await page.mouse.up();
 });
 
+test('a refresh while a folder of a share is open keeps the drop mark of a drag held over its last row', async ({
+  page
+}) => {
+  // ACC-EDIT-233, DEF-PANEL-154: the old listing stays until the new one is in
+  for (const n of ['1', '2', '3', '4', '5', '6']) {
+    await page.contents.uploadContent(n, 'text', `ro-docs/f${n}.txt`);
+  }
+  await page.contents.uploadContent('a', 'text', 'ro-a.txt');
+  const share = await openShareOf(page, 'redraw-open-share', ['ro-docs']);
+  await share.entry('ro-docs/').dblclick();
+  const last = share.entry('f6.txt');
+  await expect(last).toBeVisible();
+
+  await dragOver(page, 'ro-a.txt', last, [], share.row);
+  // a new file proves that the refresh still reads the open folder again
+  await page.contents.uploadContent(
+    '7',
+    'text',
+    `${share.path}/ro-docs/f7.txt`
+  );
+  // the refresh of the panel, with no pointer event
+  const old = await last.elementHandle();
+  await page.evaluate((sel: string) => {
+    document.querySelector<HTMLElement>(sel)!.click();
+  }, `${PANEL} button[title="Refresh"]`);
+  await expect
+    .poll(() => old!.evaluate((el: HTMLElement) => el.isConnected))
+    .toBe(false);
+  await expect(share.entry('f7.txt')).toBeVisible();
+  await expect(share.row).toHaveClass(/jp-mod-dropTarget/);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
 test('a selected folder row under a drag looks different from a selected row', async ({
   page
 }) => {

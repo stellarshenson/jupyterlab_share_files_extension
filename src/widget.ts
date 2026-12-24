@@ -709,8 +709,10 @@ export class ShareFilesPanel extends Widget {
           }
         }
         // Drilled-in folder listings come from the Contents API and can go
-        // stale after files are added/removed - drop the cache each refresh.
-        this._state.subEntries.clear();
+        // stale after files are added/removed - read each again when it is next
+        // drawn; the old one stays until then, so the list keeps its height
+        // under a held drag.
+        this._staleSubPaths = new Set(this._state.subEntries.keys());
         this._detectNewUploads();
         this._updateCloudIndicator();
         // refresh connection data in parallel
@@ -1737,9 +1739,11 @@ export class ShareFilesPanel extends Widget {
     // Inside a sub-folder: prepend a `..` row, then list cached entries.
     list.appendChild(this._renderUpRow(share.id, subPath));
     const cached = this._state.subEntries.get(subPath);
-    if (cached === undefined) {
+    if (cached === undefined || this._staleSubPaths.delete(subPath)) {
       // Trigger a fetch; re-render lands when the cache fills.
       void this._fetchSubEntries(subPath);
+    }
+    if (cached === undefined) {
       const loading = document.createElement('div');
       loading.className = 'jp-ShareFilesPanel-empty';
       loading.textContent = trans.__('Loading...');
@@ -6071,6 +6075,8 @@ export class ShareFilesPanel extends Widget {
   private _body: HTMLElement | null = null;
   /** Where the last drag over the list was, for `_render`. */
   private _dragPoint = { clientX: 0, clientY: 0 };
+  /** Folders in `subEntries` whose listing is older than the last refresh. */
+  private _staleSubPaths = new Set<string>();
   private _dropZone: HTMLElement | null = null;
   private _refreshBtn: HTMLElement | null = null;
   private _filterBtn: HTMLElement | null = null;
