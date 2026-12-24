@@ -4481,8 +4481,10 @@ test('each file of an upload tints its own row by the fraction sent', async ({
   ).toHaveCount(1);
   // a row that reads offline keeps its last manifest and draws no file of
   // the upload from it. The lab answers a running upload's reads from the
-  // page it read last, so here the lab itself does not answer
-  await page.route('**/manifest*', (route: any) => route.abort());
+  // page it read last, so the answer for a peer it cannot reach is made here
+  await page.route('**/manifest*', (route: any) =>
+    route.fulfill({ status: 502, json: { error: 'Could not reach the peer' } })
+  );
   const badge = row.locator('.jp-ShareFilesPanel-offline');
   await expect(badge).toHaveText('offline');
   await expect(row.locator('.jp-ShareFilesPanel-entry')).toHaveCount(0);
