@@ -583,12 +583,6 @@ describe('share clipboard', () => {
 });
 
 describe('offline reason for a peer refresh failure', () => {
-  it('reads a bare TypeError as our own server not answering', () => {
-    const reason = offlineReason(new TypeError('Failed to fetch'));
-    expect(reason).toContain('Failed to fetch');
-    expect(reason).toContain("this lab's own server did not answer");
-  });
-
   it("relays the server's sentence about the peer as fact", () => {
     const sentence = 'The owner has removed this share or request.';
     expect(offlineReason(new Error(sentence))).toBe(sentence);

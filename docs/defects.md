@@ -377,6 +377,20 @@ The Share Files side panel - refresh loop, row rendering and hover detail
   - root-cause: 2026-12-24T15:05:50Z @kj the menu command called removeConnection without a catch instead of _disconnect, which the button calls
   - log: 2026-12-24T15:05:50Z @kj added
   - log: 2026-12-24T15:05:50Z @kj closed
+- [x] `DEF-PANEL-152-NO-RETRY` **The strip says retrying while nothing retries** - MAJOR; on a hub, after the change stream closed and the lists failed, the strip reads retrying but no list is read until the new stream opens or closes
+  - evidence: Jest lost-connection.spec.ts 'on a hub with the change stream %s a loss shows the strip and the lists are read until an answer', case 'still connecting', red at 1409009 and green now; gates 2026-12-24: lint 0 errors 0 warnings, Jest 99 of 99, Galata 6 standalone and 18 mock-hub tests
+  - repro: hub mode, close the change stream, fail every request, keep the new WebSocket connecting: no list read in 60 s, also after the server answers again
+  - test-tags: UNIT
+  - root-cause: 2026-12-24T15:49:34Z @kj _openStream() in src/widget.ts stopped the list poll that _syncLiveness() had just started, because it tested _tunnelPending() and not _networkOffline
+  - log: 2026-12-24T15:49:34Z @kj added
+  - log: 2026-12-24T16:27:18Z @kj closed
+- [x] `DEF-PANEL-153-LOST-PEER` **Lost own server is shown as an offline peer** - MAJOR; on a hub with the change stream open, a lost connection to the user's own server marks every connected row offline and shows no strip
+  - evidence: Jest lost-connection.spec.ts 'on a hub with the change stream %s a loss shows the strip and the lists are read until an answer', case 'open', red at 1409009 and green now; gates 2026-12-24: lint 0 errors 0 warnings, Jest 99 of 99, Galata 6 standalone and 18 mock-hub tests
+  - repro: hub mode, change stream open, one connected row; fail every request for two poll intervals: the row reads offline and the strip is hidden
+  - test-tags: UNIT
+  - root-cause: 2026-12-24T15:49:41Z @kj with the stream open the list poll is stopped and only the connected rows are read; _refreshConnection() in src/widget.ts took a NetworkError of the own server for a failure of the peer
+  - log: 2026-12-24T15:49:41Z @kj added
+  - log: 2026-12-24T16:27:18Z @kj closed
 
 ## Public sharing `PUBLIC`
 

@@ -996,11 +996,6 @@ export class ShareFilesPanel extends Widget {
     if (this._stream) {
       return;
     }
-    // The stream is not enough while a switch waits: a transient refusal
-    // rings nothing, so keep the list poll running as the probe
-    if (!this._tunnelPending()) {
-      this._stopPolling();
-    }
     this._startConnectionPolling();
     const stream = new WebSocket(streamUrl(this._serverSettings));
     stream.onopen = () => this._scheduleRefresh();
@@ -4807,13 +4802,18 @@ export class ShareFilesPanel extends Widget {
       this._state.offlineReasons.delete(conn.key);
       this._loggedOfflineKeys.delete(conn.key);
     } catch (err: any) {
+      if (this._isTransientNetworkError(err)) {
+        // our own server did not answer, which says nothing about the peer:
+        // the list read decides whether the connection is lost
+        this._startPolling();
+        return;
+      }
       this._state.offlineKeys.add(conn.key);
       // Every distinct failure collapses into one "offline" badge - our
       // server's 502 for a peer it could not reach, its 401 for a rejected
-      // password, its 404 for a removed record, or our server not answering
-      // at all. Without the reason a user report of "it just shows offline"
-      // cannot be diagnosed, so record it (once per streak) and keep it for
-      // the badge tooltip.
+      // password, or its 404 for a removed record. Without the reason a user
+      // report of "it just shows offline" cannot be diagnosed, so record it
+      // (once per streak) and keep it for the badge tooltip.
       const reason = offlineReason(err);
       this._state.offlineReasons.set(conn.key, reason);
       const data = this._state.connectionData.get(conn.key);

@@ -288,6 +288,64 @@ describe('the panel while the connection is lost', () => {
     }
   });
 
+  it.each([
+    ['open', true],
+    ['still connecting', false]
+  ])(
+    'ACC-PANEL-253-LOST-POLL, ACC-HUBM-136 on a hub with the change stream %s a loss shows the strip and the lists are read until an answer',
+    async (_name, opens) => {
+      jest.useFakeTimers();
+      const socket = window.WebSocket;
+      const streams: any[] = [];
+      window.WebSocket = class {
+        constructor() {
+          streams.push(this);
+        }
+        close(): void {
+          /* nothing to close */
+        }
+      } as any;
+      try {
+        const hub: Answer = answer(200, {
+          mode: 'hub',
+          shares: [share],
+          requests: [],
+          connections: [peer]
+        });
+        server = hub;
+        Widget.attach(panel, document.body);
+        void panel.refresh();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(streams).toHaveLength(1);
+        streams[0].onopen();
+        await jest.advanceTimersByTimeAsync(1000);
+        server = failed;
+        manifest = failed;
+        if (!opens) {
+          streams[0].onclose();
+        }
+        await jest.advanceTimersByTimeAsync(30000);
+        expect(strip().textContent).toBe(STRIP);
+        expect(rows()).toContain('Kept Peer');
+        expect(rows()).not.toContain('offline');
+        expect(streams).toHaveLength(opens ? 1 : 2);
+        let before = listed();
+        await jest.advanceTimersByTimeAsync(60000);
+        expect(listed()).toBe(before + 4);
+        expect(strip().hidden).toBe(false);
+        server = hub;
+        manifest = answer(200, { ...peer, entries: [] });
+        await jest.advanceTimersByTimeAsync(15000);
+        expect(strip().hidden).toBe(true);
+        before = listed();
+        await jest.advanceTimersByTimeAsync(60000);
+        expect(listed()).toBe(before);
+      } finally {
+        window.WebSocket = socket;
+      }
+    }
+  );
+
   it('ACC-PANEL-254-LOST-CLICK a click on Refresh asks at once and an answer removes the strip', async () => {
     jest.useFakeTimers();
     const refresh = panel.node.querySelector<HTMLElement>(

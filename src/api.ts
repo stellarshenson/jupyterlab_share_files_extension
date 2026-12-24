@@ -753,21 +753,14 @@ export function uploadToConnection(
 /** Explain why a peer refresh failed, for the panel's offline badge.
  *
  * The peer is read by our own server (`fetchConnectionManifest`), so the
- * error is either that server's answer - a sentence that already names the
- * peer's fault, reported as fact - or a bare `TypeError`, which `fetch`
- * throws for every transport failure and here can only mean our own server
- * did not answer: nothing is known about the peer until it is back.
+ * error is that server's answer - a sentence that already names the peer's
+ * fault, reported as fact.
  */
 export function offlineReason(err: any): string {
   const message = typeof err?.message === 'string' ? err.message.trim() : '';
-  const raw =
-    message && message !== '[object Object]' && message !== 'undefined'
-      ? message
-      : '';
-  if (err instanceof TypeError) {
-    return `${raw || 'the request failed'} - this lab's own server did not answer, so nothing is known about the peer until it is back.`;
-  }
-  return raw || 'the request failed';
+  return message && message !== '[object Object]' && message !== 'undefined'
+    ? message
+    : 'the request failed';
 }
 
 /** A connected peer's manifest, read by our server
