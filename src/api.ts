@@ -18,8 +18,41 @@ import {
 const NAMESPACE = 'jupyterlab-share-files-extension';
 const trans = nullTranslator.load('jupyterlab_share_files_extension');
 
+const NO_CONNECTION = 'No connection to the server';
+
+/** The one error for "no answer from this extension's server". */
+function noConnection(): Error {
+  return new ServerConnection.NetworkError(new TypeError(NO_CONNECTION));
+}
+
+/** A proxy's or a hub's status. JupyterHub answers 424 for a stopped lab
+ * server; this server never sends 424. */
+function isGatewayStatus(status: number): boolean {
+  return status >= 502 || status === 424;
+}
+
+/** The text of a failed action that may have called a JupyterLab service.
+ * Those raise a parse error for a 200 answer that is not JSON, and a gateway
+ * page gets JupyterLab's default message; `requestAPI` throws neither. */
+export function errorMessage(err: any): string {
+  if (
+    err instanceof ServerConnection.NetworkError ||
+    err instanceof SyntaxError ||
+    (err instanceof ServerConnection.ResponseError &&
+      isGatewayStatus(err.response.status) &&
+      (err.response.status === 424 ||
+        err.message ===
+          `Invalid response: ${err.response.status} ${err.response.statusText}`))
+  ) {
+    return NO_CONNECTION;
+  }
+  return String(err?.message || err);
+}
+
 /** Low-level request to the server extension's API namespace. A refusal
- * the server names with a slug carries it on the thrown error as `reason`. */
+ * the server names with a slug carries it on the thrown error as `reason`.
+ * No answer from this server - the request or its body read failed, or a
+ * proxy, a hub or a sign-in page answered in its place - is a NetworkError. */
 async function requestAPI<T>(
   endPoint: string,
   serverSettings: ServerConnection.ISettings,
@@ -27,30 +60,37 @@ async function requestAPI<T>(
 ): Promise<T> {
   const requestUrl = URLExt.join(serverSettings.baseUrl, NAMESPACE, endPoint);
   let response: Response;
+  let data: any;
   try {
     response = await ServerConnection.makeRequest(
       requestUrl,
       init,
       serverSettings
     );
-  } catch (error) {
-    throw new ServerConnection.NetworkError(error as any);
+    data = await response.text();
+  } catch {
+    throw noConnection();
   }
-  let data: any = await response.text();
-  if (data.length > 0) {
-    try {
-      data = JSON.parse(data);
-    } catch {
-      // not JSON
+  try {
+    data = JSON.parse(data);
+  } catch {
+    // every answer of this server is JSON
+    if (response.ok) {
+      throw noConnection();
     }
   }
   if (!response.ok) {
+    // this server's own 502 and the hub's relayed one carry `error`
+    if (isGatewayStatus(response.status) && !data?.error) {
+      throw noConnection();
+    }
     const reason = data && typeof data.reason === 'string' ? data.reason : '';
     const message =
       (reason && hubReasonText(reason)) ||
       (data && data.error) ||
       (data && data.message) ||
-      data;
+      // never the body itself: it may be the source of a page
+      `HTTP ${response.status}`;
     throw Object.assign(new ServerConnection.ResponseError(response, message), {
       reason,
       // a connect the peer's certificate stopped: what the trust dialog shows

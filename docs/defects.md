@@ -363,6 +363,20 @@ The Share Files side panel - refresh loop, row rendering and hover detail
   - test-tags: E2E
   - log: 2026-11-19T05:38:56Z @kj added
   - log: 2026-11-19T10:07:14Z @kj closed: fixed and verified in the full suites
+- [x] `DEF-PANEL-150-PAGE-WIPE` **A page answered in place of the server empties the lists** - MAJOR; when a proxy or a sign-in page answers the list requests with status 200, the panel draws My Shares, My Requests and Connected empty and reports nothing
+  - evidence: Jest lost-connection.spec.ts:230, case 'a page answers 200': before the change the rows read 'My Shares(0)No shares yet', now the share and the connection stay; Galata lost-connection.spec.ts:15. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - repro: draw a share, answer GET api/shares, api/requests and api/connections with 200 and an HTML page, click Refresh: the share row is gone and the console holds no error
+  - test-tags: UNIT, FUNCTIONAL
+  - root-cause: 2026-12-24T13:19:16Z @kj requestAPI returns the text of a 200 answer that is not JSON as data, so refresh() reads s.shares as undefined and takes the empty list
+  - log: 2026-12-24T13:19:16Z @kj added
+  - log: 2026-12-24T15:05:50Z @kj closed
+- [x] `DEF-PANEL-151-MUTE-DISCONNECT` **Disconnect in the row menu reports no failure** - MINOR; a Disconnect chosen in the row menu that the server does not carry out shows no message; the Disconnect button of the same row shows one
+  - evidence: Jest lost-connection.spec.ts:380, red before the change: no Notification.error call. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - repro: abort DELETE api/connections/<key>, choose Disconnect in the row menu: no notification appears
+  - test-tags: UNIT
+  - root-cause: 2026-12-24T15:05:50Z @kj the menu command called removeConnection without a catch instead of _disconnect, which the button calls
+  - log: 2026-12-24T15:05:50Z @kj added
+  - log: 2026-12-24T15:05:50Z @kj closed
 
 ## Public sharing `PUBLIC`
 

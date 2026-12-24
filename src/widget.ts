@@ -40,6 +40,7 @@ import {
   deleteRequest,
   deleteShare,
   entryRange,
+  errorMessage,
   fetchConnectionManifest,
   fetchRequestUpload,
   generatePassword,
@@ -641,7 +642,7 @@ export class ShareFilesPanel extends Widget {
           autoClose: 8000
         });
       } else {
-        Notification.error(`Upload failed: ${err.message || err}`, {
+        Notification.error(`Could not upload: ${err.message || err}`, {
           autoClose: 8000
         });
       }
@@ -666,6 +667,7 @@ export class ShareFilesPanel extends Widget {
       window.setTimeout(resolve, spin ? 600 : 0)
     );
     const work = (async () => {
+      let read = 0;
       try {
         // info first: it names the mode (standalone or hub) the lists depend
         // on, and it is refetched each tick because public_base_url can
@@ -677,12 +679,13 @@ export class ShareFilesPanel extends Widget {
         } catch {
           // keep the previous value - we just won't update the hints
         }
-        const read = ++this._shareReads;
+        read = ++this._shareReads;
         const [s, r, c] = await Promise.all([
           listShares(this._serverSettings),
           listRequests(this._serverSettings),
           listConnections(this._serverSettings)
         ]);
+        this._noteAnswered(read);
         this._applyShares(read, s.shares || []);
         this._state.requests = r.requests || [];
         this._state.connections = c.connections || [];
@@ -714,10 +717,6 @@ export class ShareFilesPanel extends Widget {
         await Promise.all(
           this._state.connections.map(conn => this._refreshConnection(conn))
         );
-        if (this._networkOffline) {
-          this._networkOffline = false;
-          console.debug('Share Files: server reachable again');
-        }
       } catch (err: any) {
         // draw the icon from the last-good state: a switch hands its settled
         // look to this refresh, and a failed one must not leave it switching
@@ -727,18 +726,15 @@ export class ShareFilesPanel extends Widget {
         // HTTP error is a ServerConnection.ResponseError (extends Error). Ride
         // out the transient case quietly: the last-good lists are still in
         // `_state` (only assigned on success above), so the panel keeps showing
-        // them and the next poll recovers. Log once per offline streak, not
-        // every tick, and reserve console.error for genuine failures.
+        // them and the next poll recovers. The strip under the header says so.
+        // A failure older than the newest answer says nothing about now.
         if (this._isTransientNetworkError(err)) {
-          if (!this._networkOffline) {
-            this._networkOffline = true;
-            console.debug(
-              'Share Files: server unreachable, keeping last view; will retry'
-            );
+          if (read > this._readAnswered) {
+            this._setOffline(true);
           }
         } else {
           // A real error means the server answered - we are not offline.
-          this._networkOffline = false;
+          this._noteAnswered(read);
           console.error('Share Files: refresh failed', err);
           if (err?.reason === 'hub_unavailable') {
             // the icon, drawn above, is hidden while the hub does not answer;
@@ -758,6 +754,30 @@ export class ShareFilesPanel extends Widget {
     if (spin && this._refreshBtn) {
       this._refreshBtn.classList.remove('jp-mod-spinning');
     }
+  }
+
+  /** The server answered a read of the lists, with them or with a refusal. */
+  private _noteAnswered(read: number): void {
+    this._readAnswered = Math.max(this._readAnswered, read);
+    this._setOffline(false);
+  }
+
+  /** Show or remove the strip that names a lost connection. Logs once per
+   * offline streak, not every tick. */
+  private _setOffline(offline: boolean): void {
+    if (offline === this._networkOffline) {
+      return;
+    }
+    this._networkOffline = offline;
+    this._errorStrip!.textContent = offline
+      ? trans.__('No connection to the server - retrying.')
+      : '';
+    this._errorStrip!.hidden = !offline;
+    console.debug(
+      offline
+        ? 'Share Files: server unreachable, keeping last view; will retry'
+        : 'Share Files: server reachable again'
+    );
   }
 
   /** True for a transient loss of connectivity (offline, tab suspended, server
@@ -941,14 +961,15 @@ export class ShareFilesPanel extends Widget {
    * A switch the hub refused as busy or rate limited changed nothing on the
    * hub, so no ring arrives and the stream alone cannot end the wait: the
    * list poll is the probe, and it runs while any row says tunnel_pending
-   * (DEF-HUB-135). */
+   * (DEF-HUB-135). It also runs while the lists cannot be read: the stream
+   * can stay open through that and then rings nothing. */
   private _syncLiveness(): void {
     if (!this.isAttached) {
       return;
     }
     this._followAdd();
     if (this._hubMode && typeof WebSocket !== 'undefined') {
-      if (this._tunnelPending()) {
+      if (this._tunnelPending() || this._networkOffline) {
         this._startPolling();
       } else {
         this._stopPolling();
@@ -1080,6 +1101,7 @@ export class ShareFilesPanel extends Widget {
       this._addFollower = null;
       if (shares) {
         this._addsFollowed = accepted;
+        this._noteAnswered(read);
         this._applyShares(read, shares);
         this._updateCloudIndicator();
         this._render();
@@ -1215,6 +1237,13 @@ export class ShareFilesPanel extends Widget {
     });
     this._filterBox.appendChild(this._filterInput);
     root.appendChild(this._filterBox);
+
+    // names a lost connection; announced politely to a screen reader
+    this._errorStrip = document.createElement('div');
+    this._errorStrip.className = 'jp-ShareFilesPanel-error';
+    this._errorStrip.setAttribute('role', 'status');
+    this._errorStrip.hidden = true;
+    root.appendChild(this._errorStrip);
 
     // body
     this._body = document.createElement('div');
@@ -2373,7 +2402,7 @@ export class ShareFilesPanel extends Widget {
       this._state.subEntries.set(subPath, entries);
     } catch (err: any) {
       this._state.subEntries.set(subPath, []);
-      Notification.error(`Could not list folder: ${err.message || err}`, {
+      Notification.error(`Could not list folder: ${errorMessage(err)}`, {
         autoClose: 8000
       });
     }
@@ -3060,7 +3089,7 @@ export class ShareFilesPanel extends Widget {
     } catch (err: any) {
       Notification.update({
         id: pending,
-        message: `Could not save ${name}: ${err?.message || err}`,
+        message: `Could not save ${name}: ${errorMessage(err)}`,
         type: 'error',
         autoClose: 8000
       });
@@ -3093,7 +3122,7 @@ export class ShareFilesPanel extends Widget {
       Notification.success(`Saved "${name}"`, { autoClose: 5000 });
       await this._revealInFileBrowser(destDir);
     } catch (err: any) {
-      Notification.error(`Could not save "${name}": ${err.message || err}`, {
+      Notification.error(`Could not save "${name}": ${errorMessage(err)}`, {
         autoClose: 8000
       });
     } finally {
@@ -3133,7 +3162,7 @@ export class ShareFilesPanel extends Widget {
       }
     } catch (err: any) {
       Notification.error(
-        `Could not open "${entry.name}": ${err.message || err}`,
+        `Could not open "${entry.name}": ${errorMessage(err)}`,
         { autoClose: 8000 }
       );
     } finally {
@@ -3447,7 +3476,7 @@ export class ShareFilesPanel extends Widget {
     try {
       await this._commands.execute('docmanager:open', { path: entry.path });
     } catch (err: any) {
-      Notification.error(`Could not open: ${err.message || err}`, {
+      Notification.error(`Could not open: ${errorMessage(err)}`, {
         autoClose: 8000
       });
     }
@@ -3702,10 +3731,10 @@ export class ShareFilesPanel extends Widget {
           }
         },
         execute: args => {
-          const key = String(args.key || '');
-          void removeConnection(this._serverSettings, key).then(() =>
-            this.refresh()
-          );
+          const conn = this._state.connections.find(c => c.key === args.key);
+          if (conn) {
+            void this._disconnect(conn);
+          }
         }
       });
       c.addCommand('share-files-panel:open-link', {
@@ -4120,7 +4149,7 @@ export class ShareFilesPanel extends Widget {
         autoClose: 5000
       });
     } catch (err: any) {
-      Notification.error(`Could not paste: ${err.message || err}`, {
+      Notification.error(`Could not paste: ${errorMessage(err)}`, {
         autoClose: 8000
       });
     } finally {
@@ -4152,7 +4181,7 @@ export class ShareFilesPanel extends Widget {
         autoClose: 5000
       });
     } catch (err: any) {
-      Notification.error(`Could not paste: ${err.message || err}`, {
+      Notification.error(`Could not paste: ${errorMessage(err)}`, {
         autoClose: 8000
       });
     } finally {
@@ -4254,7 +4283,7 @@ export class ShareFilesPanel extends Widget {
         autoClose: 5000
       });
     } catch (err: any) {
-      Notification.error(`Could not copy: ${err.message || err}`, {
+      Notification.error(`Could not copy: ${errorMessage(err)}`, {
         autoClose: 8000
       });
     } finally {
@@ -4280,7 +4309,7 @@ export class ShareFilesPanel extends Widget {
         await this._revealInFileBrowser(dir, name);
       }
     } catch (err: any) {
-      Notification.error(`Could not navigate: ${err.message || err}`, {
+      Notification.error(`Could not navigate: ${errorMessage(err)}`, {
         autoClose: 8000
       });
     }
@@ -5547,7 +5576,7 @@ export class ShareFilesPanel extends Widget {
           })
           .catch((err: any) => {
             Notification.error(
-              `Cloudflare reset failed: ${err?.message || err}`,
+              `Could not reset Cloudflare sharing: ${err?.message || err}`,
               { autoClose: 8000 }
             );
           })
@@ -5966,7 +5995,7 @@ export class ShareFilesPanel extends Widget {
     } catch (err: any) {
       Notification.update({
         id: notifyId,
-        message: `Cloudflare setup failed: ${err?.message || err}`,
+        message: `Could not set up Cloudflare sharing: ${err?.message || err}`,
         type: 'error',
         autoClose: 8000
       });
@@ -6024,6 +6053,7 @@ export class ShareFilesPanel extends Widget {
     name?: string
   ) => Promise<void>;
   private _state: IPanelState;
+  private _errorStrip: HTMLElement | null = null;
   private _body: HTMLElement | null = null;
   private _dropZone: HTMLElement | null = null;
   private _refreshBtn: HTMLElement | null = null;
@@ -6066,6 +6096,8 @@ export class ShareFilesPanel extends Widget {
   /** Reads of the share list started so far, and the newest one taken. */
   private _shareReads = 0;
   private _sharesTaken = 0;
+  /** The newest read of the lists the server answered or refused. */
+  private _readAnswered = 0;
   /** True while the server is unreachable (offline / suspended / restarting),
    * so a poll storm is logged once instead of every tick. */
   private _networkOffline = false;

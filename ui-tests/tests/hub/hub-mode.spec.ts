@@ -4411,7 +4411,7 @@ test('a second drop on a connected request joins the running upload', async ({
       timeout: 20000
     })
     .toBe(1);
-  expect(await notes(page, 'error', 'Upload failed')).toBe(0);
+  expect(await notes(page, 'error', 'Could not upload')).toBe(0);
   const calls = (await (await request.get(`${HUB}/_control/calls`)).json())
     .calls;
   expect(
@@ -4888,7 +4888,7 @@ test('a file over the request limit is named and nothing is sent', async ({
       )
     )
     .toBe(1);
-  expect(await notes(page, 'error', 'Upload failed')).toBe(0);
+  expect(await notes(page, 'error', 'Could not upload')).toBe(0);
   const calls = (await (await request.get(`${HUB}/_control/calls`)).json())
     .calls;
   expect(calls.filter((c: any) => c.path.endsWith('/u'))).toEqual([]);

@@ -196,6 +196,20 @@
   color: var(--jp-brand-color1);
 }
 
+/* Lost connection, between the header and the lists. The rendermime error
+   background, not --jp-error-color3: the dark theme sets the latter to a light
+   pink that leaves white text at about 1.3:1. Same strip as in the AI
+   assistants panel. */
+.jp-ShareFilesPanel-error {
+  flex: 0 0 auto;
+  margin: 4px 8px;
+  padding: 4px 6px;
+  border-radius: 2px;
+  background: var(--jp-rendermime-error-background);
+  color: var(--jp-ui-font-color1);
+  font-size: var(--jp-ui-font-size0);
+}
+
 /* Body / scrolling area */
 .jp-ShareFilesPanel-body {
   flex: 1 1 auto;

@@ -530,6 +530,90 @@ The polling loop - what it keeps on a transient failure and what it must surface
   - mechanism: 2026-10-21T15:14:12Z @kj background: color-mix(in srgb, var(--jp-layout-color1) 96%, black), the relation stock JupyterLab Light uses between white and #f5f5f5
   - log: 2026-10-21T15:14:12Z @kj added
   - log: 2026-10-21T15:14:15Z @kj closed: closed: met
+- [x] `ACC-PANEL-246-LOST-TEXT` **Lost connection is named in the panel** - HIGH; after a refresh that got no answer from the Jupyter server, a strip in the panel reads exactly "No connection to the server - retrying."
+  - evidence: Jest lost-connection.spec.ts:230 and Galata lost-connection.spec.ts:15, both red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: abort the list requests, click Refresh, read the strip
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:08Z @kj added
+  - log: 2026-12-24T15:05:44Z @kj closed
+- [x] `ACC-PANEL-247-LOST-PLACE` **The strip stands between the header and the lists** - MEDIUM; the strip sits under the header, below the filter field while that is open, and above the lists; it has role="status" and takes no space while there is nothing to say
+  - evidence: Jest lost-connection.spec.ts:216 (element order, role, hidden) and Galata lost-connection.spec.ts:15 (boxes of header, strip and first section), red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: compare the box of the strip with the boxes of the header and of the first section
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:09Z @kj added
+  - log: 2026-12-24T15:05:44Z @kj closed
+- [x] `ACC-PANEL-248-LOST-FAIL` **A failed request is no connection** - HIGH; a request that fails, or whose answer breaks off while its body is read, counts as no connection to the server
+  - evidence: Jest lost-connection.spec.ts:79 and :230, Galata lost-connection.spec.ts:15 with an aborted request, red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: fail the request, then answer with a body that cannot be read
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:09Z @kj added
+  - log: 2026-12-24T15:05:45Z @kj closed
+- [x] `ACC-PANEL-249-LOST-PAGE` **A page in place of an answer is no connection** - HIGH; an answer with status 200 that is not JSON counts as no connection to the server
+  - evidence: Jest lost-connection.spec.ts:79 and :230 with an HTML page and an empty body, Galata lost-connection.spec.ts:15, red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: answer the list requests with 200 and an HTML page
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:10Z @kj added
+  - log: 2026-12-24T15:05:45Z @kj closed
+- [x] `ACC-PANEL-250-LOST-GATE` **A gateway status is no connection** - HIGH; an answer with status 502 or higher counts as no connection to the server unless its body carries the "error" field of this extension
+  - evidence: Jest lost-connection.spec.ts:79 and :230 with 502 and 530, Galata lost-connection.spec.ts:15 with 530, red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: answer the list requests with 530 and an HTML page
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:10Z @kj added
+  - log: 2026-12-24T15:05:45Z @kj closed
+- [x] `ACC-PANEL-251-LOST-HUB` **JupyterHub's 424 is no connection** - HIGH; status 424, which JupyterHub answers for a stopped lab server, counts as no connection to the server unless its body carries the "error" field of this extension
+  - evidence: Jest lost-connection.spec.ts:79 and :230, Galata lost-connection.spec.ts:15 with 424, red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: answer the list requests with 424 and JupyterHub's JSON body
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:11Z @kj added
+  - log: 2026-12-24T15:05:46Z @kj closed
+- [x] `ACC-PANEL-252-LOST-ROWS` **The rows stay while the connection is lost** - HIGH; the shares, requests and connections drawn before the connection was lost stay in the panel while the strip shows
+  - evidence: Jest lost-connection.spec.ts:230 for a share and a connection in 9 cases, Galata lost-connection.spec.ts:15 for a real share; the 200 page was red before with empty lists. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: draw a share, lose the connection in each of the four ways, see the share row
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:11Z @kj added
+  - log: 2026-12-24T15:05:46Z @kj closed
+- [x] `ACC-PANEL-253-LOST-POLL` **A poll that is answered removes the strip** - HIGH; the first poll the server answers removes the strip, without waiting for the connected peers
+  - evidence: Jest lost-connection.spec.ts:254 with a peer that does not answer and :267 on a hub whose stream stays open; removing the poll while offline turns :267 red. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: lose the connection, let the next poll through while a peer does not answer, see the strip gone
+  - test-tags: UNIT
+  - log: 2026-12-24T13:19:12Z @kj added
+  - log: 2026-12-24T15:05:47Z @kj closed
+- [x] `ACC-PANEL-254-LOST-CLICK` **Refresh checks the connection** - HIGH; while the strip shows, a click on Refresh asks the server at once, and an answer removes the strip
+  - evidence: Jest lost-connection.spec.ts:291 and Galata lost-connection.spec.ts:15, red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: abort the list requests, click Refresh, let them through, click Refresh, see the strip gone
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:12Z @kj added
+  - log: 2026-12-24T15:05:47Z @kj closed
+- [x] `ACC-PANEL-255-LOST-LATE` **Edge: an older refresh fails after a newer one was answered** - MEDIUM; a refresh sent before one the server answered, and failing after it, does not bring the strip back
+  - evidence: Jest lost-connection.spec.ts:314 for a newer refresh answered and refused; removing the read order turns both red. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: hold a poll, let a Refresh succeed, then fail the held poll; the strip stays hidden
+  - test-tags: UNIT
+  - log: 2026-12-24T13:19:13Z @kj added
+  - log: 2026-12-24T15:05:48Z @kj closed
+- [x] `ACC-PANEL-256-LOST-REFUSED` **A refusal removes the strip** - MEDIUM; a refresh the server refuses with its own error removes the strip, because the server answered
+  - evidence: Jest lost-connection.spec.ts:339 and Galata lost-connection.spec.ts:15; ignoring the error field turns it red. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: lose the connection, then answer the lists with 502 and an error field; the strip is hidden
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-24T13:19:13Z @kj added
+  - log: 2026-12-24T15:05:48Z @kj closed
+- [x] `ACC-PANEL-257-LOST-WORDS` **A refusal keeps its own words** - HIGH; a refusal below 502 other than 424, and a refusal of any status with the "error" field of this extension, keeps its own text
+  - evidence: Jest lost-connection.spec.ts:93 for 502, 424, 409, 403 and 500; ignoring the error field turns 502 and 424 red. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: refuse a request with 502 and an error field; the error carries those words
+  - test-tags: UNIT
+  - log: 2026-12-24T13:19:14Z @kj added
+  - log: 2026-12-24T15:05:48Z @kj closed
+- [x] `ACC-PANEL-258-LOST-SOURCE` **No page source in a panel message** - HIGH; no message of the panel contains the source of a page; a refusal with no text of its own is named by its HTTP status
+  - evidence: Jest lost-connection.spec.ts:102, red before the change; returning the body turns it red. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: refuse an action with 404 and an HTML page; the message holds HTTP 404 and no markup
+  - test-tags: UNIT
+  - log: 2026-12-24T13:19:14Z @kj added
+  - log: 2026-12-24T15:05:49Z @kj closed
+- [x] `ACC-PANEL-259-LOST-ACTION` **A failed action names the lost connection** - HIGH; an action that gets no answer from the server, also one that calls a service of JupyterLab, reports "Could not <action>: No connection to the server"
+  - evidence: Jest lost-connection.spec.ts:110, :363 and :380, red before the change. Gates: lint 0 errors 0 warnings, Jest 98 of 98, Galata 33 standalone and 12 mock-hub tests.
+  - test: fail the request of an own action and of a copy through JupyterLab's file service; read both messages
+  - test-tags: UNIT
+  - log: 2026-12-24T13:19:15Z @kj added
+  - log: 2026-12-24T15:05:49Z @kj closed
 
 ## Uploader identity `UPLDR`
 
